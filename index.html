@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volt — Battery Tracker</title>
+<meta name="description" content="Volt tracks the batteries in every device in your house. Know what's low before it dies, and how many spares you have on hand.">
+<style>
+  :root{
+    --backdrop:#161B25;
+    --surface:#212734;
+    --surface-raised:#2D3441;
+    --charge:#FCD438;
+    --charge-bright:#FFE666;
+    --ink:#F2F4F6;
+    --ink-faded:rgba(242,244,246,.58);
+    --rule:rgba(255,255,255,.10);
+    --low:#E88249;
+    --danger:#E0514B;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;
+    background:var(--backdrop);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5;
+    overflow-x:hidden;
+  }
+  a{ color:var(--charge); }
+
+  header.site{
+    border-bottom:1px solid var(--rule);
+    position:sticky; top:0; background:rgba(22,27,37,.85);
+    backdrop-filter:saturate(180%) blur(10px);
+    z-index:20;
+  }
+  .site-inner{
+    max-width:1040px; margin:0 auto; padding:18px 24px;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .brand{ font-weight:800; font-size:17px; color:var(--ink); text-decoration:none; letter-spacing:-0.01em; display:flex; align-items:center; gap:8px;}
+  .brand .bolt{ color:var(--charge); }
+  header nav a{ color:var(--ink-faded); text-decoration:none; font-size:14px; margin-left:22px; }
+  header nav a:hover{ color:var(--ink); }
+
+  .wrap{ max-width:1040px; margin:0 auto; padding:0 24px; }
+
+  /* HERO */
+  .hero{
+    padding:96px 0 72px;
+    display:grid;
+    grid-template-columns:1.05fr 0.95fr;
+    gap:56px;
+    align-items:center;
+    position:relative;
+  }
+  .hero h1{
+    font-size:48px; line-height:1.08; letter-spacing:-0.02em; margin:0 0 18px; font-weight:800;
+  }
+  .hero h1 .accent{ color:var(--charge); }
+  .hero p.tagline{
+    font-size:19px; color:var(--ink-faded); max-width:46ch; margin:0 0 30px;
+  }
+  .cta-row{ display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
+  .btn{
+    display:inline-block; padding:14px 26px; border-radius:14px;
+    background:var(--charge); color:#1A1F29; text-decoration:none;
+    font-size:15px; font-weight:700; letter-spacing:.01em;
+    box-shadow:0 8px 24px -8px rgba(252,212,56,.55);
+    transition:transform .15s ease;
+  }
+  .btn:hover{ transform:translateY(-2px); }
+  .btn.secondary{
+    background:transparent; color:var(--ink); border:1px solid var(--rule);
+    box-shadow:none;
+  }
+  .pro-note{ font-size:13px; color:var(--ink-faded); margin-top:14px; }
+
+  /* PHONE MOCK with animated charge bolt */
+  .phone-stage{ position:relative; display:flex; justify-content:center; }
+  .phone{
+    width:100%; max-width:290px; margin:0 auto;
+    background:var(--surface);
+    border:1px solid var(--rule);
+    border-radius:40px;
+    padding:20px 18px 24px;
+    box-shadow:0 40px 80px -24px rgba(0,0,0,.55);
+    position:relative;
+    z-index:2;
+  }
+  .phone-notch{ width:70px; height:6px; background:rgba(255,255,255,.14); border-radius:4px; margin:0 auto 16px; }
+  .phone-title{ font-weight:700; font-size:15px; margin-bottom:14px; }
+  .device-row{
+    display:flex; align-items:center; gap:12px;
+    background:var(--surface-raised); border-radius:14px; padding:12px 14px; margin-bottom:10px;
+  }
+  .device-icon{
+    width:34px; height:34px; border-radius:10px; background:rgba(252,212,56,.14);
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .device-info{ flex:1; min-width:0; }
+  .device-name{ font-size:13.5px; font-weight:600; }
+  .device-sub{ font-size:11.5px; color:var(--ink-faded); }
+  .charge-bar-track{ width:44px; height:6px; border-radius:3px; background:rgba(255,255,255,.12); overflow:hidden; }
+  .charge-bar-fill{ height:100%; border-radius:3px; background:var(--charge); }
+
+  /* animated glowing bolt behind the phone */
+  .bolt-glow{
+    position:absolute; top:50%; left:50%; width:420px; height:420px;
+    transform:translate(-50%,-50%);
+    background:radial-gradient(circle, rgba(252,212,56,.20) 0%, rgba(252,212,56,0) 65%);
+    z-index:1;
+    animation:pulseGlow 3.2s ease-in-out infinite;
+  }
+  @keyframes pulseGlow{
+    0%,100%{ opacity:.55; transform:translate(-50%,-50%) scale(0.94); }
+    50%{ opacity:1; transform:translate(-50%,-50%) scale(1.06); }
+  }
+  svg.spark{
+    position:absolute; z-index:3;
+  }
+  .spark path{
+    stroke:var(--charge);
+    stroke-width:3;
+    fill:none;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+    filter:drop-shadow(0 0 6px rgba(252,212,56,.9));
+    stroke-dasharray:120;
+    stroke-dashoffset:120;
+    animation:drawBolt 2.6s ease-in-out infinite;
+  }
+  @keyframes drawBolt{
+    0%{ stroke-dashoffset:120; opacity:0; }
+    10%{ opacity:1; }
+    45%{ stroke-dashoffset:0; opacity:1; }
+    70%{ stroke-dashoffset:0; opacity:1; }
+    100%{ stroke-dashoffset:-120; opacity:0; }
+  }
+
+  /* FEATURES */
+  section.features{ padding:64px 0; border-top:1px solid var(--rule); }
+  .section-eyebrow{ color:var(--charge); font-weight:700; font-size:13px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:10px; }
+  .section-title{ font-size:32px; font-weight:800; letter-spacing:-0.01em; margin:0 0 42px; max-width:24ch; }
+  .feature-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:28px; }
+  .feature-card{
+    background:var(--surface); border:1px solid var(--rule); border-radius:18px; padding:26px 24px;
+    transition:transform .2s ease, border-color .2s ease;
+  }
+  .feature-card:hover{ transform:translateY(-4px); border-color:rgba(252,212,56,.35); }
+  .feature-icon{
+    width:44px; height:44px; border-radius:12px; background:rgba(252,212,56,.14);
+    display:flex; align-items:center; justify-content:center; margin-bottom:16px;
+  }
+  .feature-card h3{ font-size:17px; margin:0 0 8px; }
+  .feature-card p{ font-size:14.5px; color:var(--ink-faded); margin:0; }
+
+  /* HOW IT WORKS */
+  section.how{ padding:64px 0; border-top:1px solid var(--rule); }
+  .steps{ display:grid; grid-template-columns:repeat(3,1fr); gap:28px; counter-reset:step; }
+  .step{ position:relative; padding-left:0; }
+  .step .num{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:36px; height:36px; border-radius:50%; background:var(--charge); color:#1A1F29;
+    font-weight:800; font-size:15px; margin-bottom:16px;
+  }
+  .step h3{ font-size:16px; margin:0 0 6px; }
+  .step p{ font-size:14px; color:var(--ink-faded); margin:0; }
+
+  /* PRO CTA */
+  section.pro{
+    padding:72px 0; margin:32px 0; border-radius:28px;
+    background:linear-gradient(135deg, rgba(252,212,56,.10), rgba(252,212,56,.02));
+    border:1px solid rgba(252,212,56,.20);
+    text-align:center;
+  }
+  section.pro h2{ font-size:30px; margin:0 0 14px; }
+  section.pro p{ color:var(--ink-faded); max-width:44ch; margin:0 auto 28px; }
+
+  footer.site{ border-top:1px solid var(--rule); padding:40px 0 60px; }
+  .footer-inner{ display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; }
+  .footer-links a{ color:var(--ink-faded); text-decoration:none; font-size:13.5px; margin-left:20px; }
+  .footer-links a:hover{ color:var(--ink); }
+  .copyright{ font-size:13px; color:var(--ink-faded); }
+
+  @media (max-width:860px){
+    .hero{ grid-template-columns:1fr; padding:56px 0 40px; text-align:left; }
+    .hero h1{ font-size:36px; }
+    .feature-grid, .steps{ grid-template-columns:1fr; }
+    .phone-stage{ margin-top:24px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="site-inner">
+    <a class="brand" href="index.html"><span class="bolt">&#9889;</span> Volt</a>
+    <nav>
+      <a href="terms.html">Terms</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="support.html">Support</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <div class="section-eyebrow">Battery Tracker</div>
+      <h1>Know which batteries are <span class="accent">about to die</span> &mdash; before they do.</h1>
+      <p class="tagline">Volt tracks every battery-powered device in your house: remotes, smoke detectors, keyboards, toys. Log when you last swapped batteries, and Volt tells you what's running low.</p>
+      <div class="cta-row">
+        <a class="btn" href="https://apps.apple.com/app/id6787794762">Get Volt on the App Store</a>
+        <a class="btn secondary" href="#features">See how it works</a>
+      </div>
+      <p class="pro-note">Free for up to 3 devices. Volt Pro unlocks unlimited devices, spare-battery inventory, and low-battery alerts &mdash; one-time purchase, $2.99.</p>
+    </div>
+    <div class="phone-stage">
+      <div class="bolt-glow"></div>
+      <svg class="spark" width="120" height="200" viewBox="0 0 120 200" style="top:-30px; left:-40px;">
+        <path d="M 70 10 L 30 100 L 60 100 L 45 190" />
+      </svg>
+      <div class="phone">
+        <div class="phone-notch"></div>
+        <div class="phone-title">Your Devices</div>
+
+        <div class="device-row">
+          <div class="device-icon">&#128225;</div>
+          <div class="device-info">
+            <div class="device-name">TV Remote</div>
+            <div class="device-sub">2&times; AAA &middot; 38 days old</div>
+          </div>
+          <div class="charge-bar-track"><div class="charge-bar-fill" style="width:32%;"></div></div>
+        </div>
+
+        <div class="device-row">
+          <div class="device-icon">&#128293;</div>
+          <div class="device-info">
+            <div class="device-name">Smoke Detector</div>
+            <div class="device-sub">1&times; 9V &middot; 340 days old</div>
+          </div>
+          <div class="charge-bar-track"><div class="charge-bar-fill" style="width:93%; background:#E88249;"></div></div>
+        </div>
+
+        <div class="device-row">
+          <div class="device-icon">&#127918;</div>
+          <div class="device-info">
+            <div class="device-name">Kid's Toy</div>
+            <div class="device-sub">4&times; AA &middot; 12 days old</div>
+          </div>
+          <div class="charge-bar-track"><div class="charge-bar-fill" style="width:10%;"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="features" id="features">
+    <div class="section-eyebrow">Why Volt</div>
+    <h2 class="section-title">One list, every battery in the house.</h2>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <div class="feature-icon">&#128267;</div>
+        <h3>Charge-level estimate</h3>
+        <p>Tell Volt how long a set of batteries usually lasts in a device, and it estimates the charge level from the day you last replaced them.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">&#128230;</div>
+        <h3>Spare inventory</h3>
+        <p>Track how many spare AA, AAA, C, D, 9V, and coin batteries you have on hand, and tap to use one straight from the list.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">&#128276;</div>
+        <h3>Low-battery alerts</h3>
+        <p>Pro can nudge you before a device actually dies, so the smoke detector doesn't start chirping at 2am.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="how">
+    <div class="section-eyebrow">How it works</div>
+    <h2 class="section-title">Set it up once, glance at it forever.</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="num">1</div>
+        <h3>Add your devices</h3>
+        <p>Remote, detector, keyboard &mdash; whatever runs on batteries. Pick the battery size and how long you expect a set to last.</p>
+      </div>
+      <div class="step">
+        <div class="num">2</div>
+        <h3>Replace and log</h3>
+        <p>Swap the batteries, tap "Replaced," and Volt resets the charge estimate for that device.</p>
+      </div>
+      <div class="step">
+        <div class="num">3</div>
+        <h3>Check before it's too late</h3>
+        <p>Open Volt any time to see which devices are running low, sorted so the most urgent ones are on top.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="pro">
+    <h2>Volt Pro</h2>
+    <p>Unlimited devices, spare-battery inventory across all sizes, and low-battery alerts. A single $2.99 purchase, unlocked forever.</p>
+    <a class="btn" href="https://apps.apple.com/app/id6787794762">Get Volt</a>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap footer-inner">
+    <div class="copyright">&copy; 2026 Shimon Deitel. All rights reserved.</div>
+    <div class="footer-links">
+      <a href="terms.html">Terms of Use</a>
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="support.html">Support</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
